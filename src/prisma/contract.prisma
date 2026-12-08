@@ -1,0 +1,22 @@
+// use prisma-8
+model User {
+  id          Int               @id @default(autoincrement())
+  email       String            @unique
+  name        String?
+  role        String            @default("STUDENT") // "STUDENT" or "TUTOR"
+  submissions EssaySubmission[]
+  createdAt   DateTime          @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model EssaySubmission {
+  id               Int               @id @default(autoincrement())
+  prompt           String            // e.g. "Some people think universities should provide graduates..."
+  content          String            // The essay body text
+  timeSpentSeconds Int               @default(0) // Timer tracking in seconds (e.g. 2400 for 40 mins)
+  isDraft          Boolean           @default(false) // Auto-save support
+  student          User              @relation(fields: [studentId], references: [id])
+  studentId        Int
+  createdAt        DateTime          @default(now()) @onCreate(now())
+  updatedAt        temporal.UpdatedAt
+}
