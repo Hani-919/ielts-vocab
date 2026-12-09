@@ -11,7 +11,8 @@ app.use(cors());
 app.use(express.json());
 
 // 1. Health check route: Verify server & database are running
-app.get('/api/health', async (req, res) => {
+app.get('/api/health', async (_req, res) => {
+
   try {
     // Quick test query to verify database response
     const userCount = await prisma.user.count();
