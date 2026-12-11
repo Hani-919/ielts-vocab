@@ -297,7 +297,22 @@ export default function App() {
                     className="w-full rounded-lg border border-slate-300 p-3 text-slate-800 focus:border-indigo-500 focus:outline-none"
                     placeholder="Start writing..."
                   />
-                  <p className="mt-2 text-sm text-slate-600">{wordCount} words</p>
+                  <div className="mt-2 flex items-center justify-between">
+  <div className="text-sm">
+    {wordCount === 0 ? (
+      <span className="text-slate-500 font-medium">0 / 250 words</span>
+    ) : wordCount < 250 ? (
+      <span className="font-medium text-amber-600">
+        ⚠️ {wordCount} / 250 words ({250 - wordCount} more needed)
+      </span>
+    ) : (
+      <span className="font-medium text-emerald-600">
+        ✅ {wordCount} words (Minimum target met! 🎉)
+      </span>
+    )}
+  </div>
+</div>
+
                   <div className="mt-4 flex items-center gap-4">
                     <button
                       onClick={handleSaveEssay}
