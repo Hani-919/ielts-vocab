@@ -29,6 +29,11 @@ export default function App() {
   const [showFlashcards, setShowFlashcards] = useState(false);
   const [showGap, setShowGap] = useState(false);
   const [essay, setEssay] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const wordCount = essay.trim() === "" ? 0 : essay.trim().split(/\s+/).length;
 
@@ -64,6 +69,84 @@ export default function App() {
     }
     return "border-t border-purple-200 bg-purple-100 text-purple-800";
   }
+
+    async function handleSaveEssay() {
+    if (!essay.trim()) return;
+
+    setIsSaving(true);
+    setSaveMessage(null);
+
+    const topicText =
+      "Some people believe that businesses should focus only on making a profit. Others think they also have a duty to society. Discuss both views and give your own opinion.";
+
+    try {
+      const response = await fetch("/api/essays", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          prompt: topicText,
+          content: essay,
+        }),
+      });
+
+      // 1. Read raw text stream first (never throws on empty/non-JSON)
+      const responseText = await response.text();
+      let data: any = null;
+
+      // 2. Safely parse ONLY if there is content in the body
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Server returned non-JSON response (HTTP ${response.status})`);
+        }
+      }
+
+      // 3. Check HTTP status code
+      console.log("Save response:", response.status, data);
+
+      if (!response.ok) {
+        console.error("Save essay failed:", {
+          status: response.status,
+          response: data,
+        });
+
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Request failed with status ${response.status}`
+        );
+      }
+
+      // 4. Validate that the expected payload structure exists
+      const savedEssay = data?.data;
+
+      if (!savedEssay || !savedEssay.id) {
+        throw new Error("Server response is missing essay details.");
+      }
+
+      // Use wordCount if backend returned it, otherwise calculate from content
+      const words =
+        savedEssay.wordCount ??
+        (savedEssay.content ? savedEssay.content.trim().split(/\s+/).filter(Boolean).length : 0);
+
+      setSaveMessage({
+        type: "success",
+        text: `Essay saved successfully! (ID: ${savedEssay.id}, Word Count: ${words})`,
+      });
+    } catch (err: any) {
+      console.error("Error saving essay:", err);
+      setSaveMessage({
+        type: "error",
+        text: err?.message || "Failed to save essay. Please try again.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
 
   return (
     <div className="min-h-screen bg-slate-100 p-8">
@@ -215,6 +298,28 @@ export default function App() {
                     placeholder="Start writing..."
                   />
                   <p className="mt-2 text-sm text-slate-600">{wordCount} words</p>
+                  <div className="mt-4 flex items-center gap-4">
+                    <button
+                      onClick={handleSaveEssay}
+                      disabled={isSaving || essay.trim() === ""}
+                      className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
+                   
+                   >
+                  
+
+                      {isSaving ? "Saving to Database..." : "Save Essay"}
+                    </button>
+
+                    {saveMessage && (
+                      <p
+                        className={`text-sm font-medium ${
+                          saveMessage.type === "success" ? "text-green-600" : "text-red-600"
+                        }`}
+                      >
+                        {saveMessage.text}
+                      </p>
+                    )}
+                  </div>
                 </section>
               </>
             )}
