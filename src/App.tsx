@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from 'react';
 import { businessVocabularyToolkit } from "./shared/data/vocabulary";
 import GapFill from "./GapFill";
 import Flashcards from "./Flashcards";
@@ -35,6 +35,41 @@ export default function App() {
     text: string;
   } | null>(null);
 
+    // --- 40-Minute IELTS Timer ---
+  const INITIAL_TIME = 40 * 60; // 2400 seconds (40:00)
+  const [timeLeft, setTimeLeft] = useState<number>(INITIAL_TIME);
+  const [isRunning, setIsRunning] = useState<boolean>(false);
+
+  useEffect(() => {
+  let interval: ReturnType<typeof setInterval> | null = null;
+
+  if (isRunning && timeLeft > 0) {
+    interval = setInterval(() => {
+      setTimeLeft((prev) => prev - 1);
+    }, 1000);
+  } else if (timeLeft === 0) {
+    setIsRunning(false);
+  }
+
+  return () => {
+    if (interval !== null) {
+      clearInterval(interval);
+    }
+  };
+}, [isRunning, timeLeft]);
+
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const handleResetTimer = () => {
+    setIsRunning(false);
+    setTimeLeft(INITIAL_TIME);
+  };
+
   const wordCount = essay.trim() === "" ? 0 : essay.trim().split(/\s+/).length;
 
   function handleCheck() {
@@ -70,7 +105,7 @@ export default function App() {
     return "border-t border-purple-200 bg-purple-100 text-purple-800";
   }
 
-    async function handleSaveEssay() {
+     async function handleSaveEssay() {
     if (!essay.trim()) return;
 
     setIsSaving(true);
@@ -92,17 +127,21 @@ export default function App() {
       });
 
       // 1. Read raw text stream first (never throws on empty/non-JSON)
-      const responseText = await response.text();
-      let data: any = null;
+     const responseText = await response.text();
+let data: any = null;
 
-      // 2. Safely parse ONLY if there is content in the body
-      if (responseText) {
-        try {
-          data = JSON.parse(responseText);
-        } catch {
-          throw new Error(`Server returned non-JSON response (HTTP ${response.status})`);
-        }
-      }
+if (responseText.trim()) {
+  try {
+    data = JSON.parse(responseText);
+  } catch {
+    throw new Error(
+      `Server returned non-JSON response (HTTP ${response.status})`
+    );
+  }
+} else if (response.ok) {
+  throw new Error("Server returned an empty response.");
+}
+
 
       // 3. Check HTTP status code
       console.log("Save response:", response.status, data);
@@ -136,17 +175,18 @@ export default function App() {
         type: "success",
         text: `Essay saved successfully! (ID: ${savedEssay.id}, Word Count: ${words})`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error saving essay:", err);
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to save essay. Please try again.";
       setSaveMessage({
         type: "error",
-        text: err?.message || "Failed to save essay. Please try again.",
+        text: errorMessage,
       });
     } finally {
       setIsSaving(false);
     }
   }
-
 
   return (
     <div className="min-h-screen bg-slate-100 p-8">
@@ -290,6 +330,57 @@ export default function App() {
                     Others think they also have a duty to society. Discuss both views and give
                     your own opinion.
                   </p>
+
+                                    {/* IELTS 40-Minute Timer Bar */}
+                  <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-slate-500">
+                        ⏱️ Time Remaining:
+                      </span>
+                      <span
+                        className={`font-mono text-lg font-bold tracking-wider ${
+                          timeLeft === 0
+  ? "animate-pulse text-rose-600"
+  : timeLeft <= 60
+  ? "animate-pulse text-rose-600"
+  : timeLeft <= 300
+  ? "text-amber-600"
+  : "text-slate-800"
+
+                        }`}
+                      >
+                        {formatTime(timeLeft)}
+                      </span>
+                      {timeLeft === 0 && (
+                        <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-600">
+                          Time's Up!
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsRunning(!isRunning)}
+                        disabled={timeLeft === 0}
+                        className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors ${
+                          isRunning
+                            ? 'bg-amber-500 hover:bg-amber-600'
+                            : 'bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300'
+                        }`}
+                      >
+                        {isRunning ? 'Pause' : timeLeft < INITIAL_TIME ? 'Resume' : 'Start Timer'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetTimer}
+                        className="rounded px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+
                   <textarea
                     value={essay}
                     onChange={(e) => setEssay(e.target.value)}
@@ -312,7 +403,6 @@ export default function App() {
     )}
   </div>
 </div>
-
                   <div className="mt-4 flex items-center gap-4">
                     <button
                       onClick={handleSaveEssay}
