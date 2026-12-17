@@ -19,6 +19,9 @@ function acceptedForms(term: string): string[] {
 
 const allItems = businessVocabularyToolkit.flatMap((section) => section.items);
 
+export type WritingStep = "draft1" | "review" | "draft2";
+
+
 export default function App() {
   const [text, setText] = useState("");
   const [result, setResult] = useState<{
@@ -29,6 +32,9 @@ export default function App() {
   const [showFlashcards, setShowFlashcards] = useState(false);
   const [showGap, setShowGap] = useState(false);
   const [essay, setEssay] = useState("");
+  const [_draft2Text, setDraft2Text] = useState("");
+  const [writingStep, setWritingStep] = useState<WritingStep>("draft1");
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{
     type: "success" | "error";
@@ -39,6 +45,9 @@ export default function App() {
   const INITIAL_TIME = 40 * 60; // 2400 seconds (40:00)
   const [timeLeft, setTimeLeft] = useState<number>(INITIAL_TIME);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+ const [_lastAutoSaved, setLastAutoSaved] = useState<boolean>(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
 
   useEffect(() => {
   let interval: ReturnType<typeof setInterval> | null = null;
@@ -58,6 +67,64 @@ export default function App() {
   };
 }, [isRunning, timeLeft]);
 
+// Restore a previously saved draft once when the component mounts.
+useEffect(() => {
+  try {
+    const saved = localStorage.getItem("ielts_essay_draft");
+
+    if (saved) {
+      const parsed: unknown = JSON.parse(saved);
+
+      if (parsed && typeof parsed === "object") {
+        const draft = parsed as {
+          essay?: unknown;
+          timeLeft?: unknown;
+        };
+
+        if (typeof draft.essay === "string") {
+          setEssay(draft.essay);
+        }
+
+        if (
+          typeof draft.timeLeft === "number" &&
+          Number.isFinite(draft.timeLeft) &&
+          draft.timeLeft >= 0 &&
+          draft.timeLeft <= INITIAL_TIME
+        ) {
+          setTimeLeft(draft.timeLeft);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("Could not restore the local essay draft:", error);
+  } finally {
+    setDraftLoaded(true);
+  }
+}, []);
+
+// Save changes locally after the user has stopped typing/changing the timer for 1 second.
+useEffect(() => {
+  // Don't let the initial empty state overwrite a draft before restoration finishes.
+  if (!draftLoaded) return;
+
+  const timeout = window.setTimeout(() => {
+    try {
+      localStorage.setItem(
+        "ielts_essay_draft",
+        JSON.stringify({
+          essay,
+          timeLeft,
+          updatedAt: Date.now(),
+        })
+      );
+      setLastAutoSaved(true);
+    } catch (error) {
+      console.warn("Could not save the local essay draft:", error);
+    }
+  }, 1000);
+
+  return () => window.clearTimeout(timeout);
+}, [draftLoaded, essay, timeLeft]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -175,6 +242,11 @@ if (responseText.trim()) {
         type: "success",
         text: `Essay saved successfully! (ID: ${savedEssay.id}, Word Count: ${words})`,
       });
+            // Transition from Draft 1 to Review step
+      setIsRunning(false);
+      setDraft2Text(essay);
+      setWritingStep("review");
+
     } catch (err: unknown) {
       console.error("Error saving essay:", err);
       const errorMessage =
@@ -382,12 +454,18 @@ if (responseText.trim()) {
                   </div>
 
                   <textarea
-                    value={essay}
-                    onChange={(e) => setEssay(e.target.value)}
-                    rows={14}
-                    className="w-full rounded-lg border border-slate-300 p-3 text-slate-800 focus:border-indigo-500 focus:outline-none"
-                    placeholder="Start writing..."
-                  />
+  value={essay}
+  onChange={(e) => setEssay(e.target.value)}
+  rows={14}
+  readOnly={writingStep !== "draft1"}
+  className={`w-full rounded-lg border p-3 text-slate-800 focus:outline-none ${
+    writingStep !== "draft1"
+      ? "bg-slate-100 border-slate-200 cursor-not-allowed text-slate-600"
+      : "bg-white border-slate-300 focus:border-indigo-500"
+  }`}
+  placeholder="Start writing..."
+/>
+
                   <div className="mt-2 flex items-center justify-between">
   <div className="text-sm">
     {wordCount === 0 ? (
@@ -403,29 +481,54 @@ if (responseText.trim()) {
     )}
   </div>
 </div>
-                  <div className="mt-4 flex items-center gap-4">
-                    <button
-                      onClick={handleSaveEssay}
-                      disabled={isSaving || essay.trim() === ""}
-                      className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
-                   
-                   >
-                  
 
-                      {isSaving ? "Saving to Database..." : "Save Essay"}
-                    </button>
+                                 <div className="mt-4 flex items-center gap-4">
+                    {writingStep === "draft1" && (
+                      <>
+                        <button
+                          onClick={handleSaveEssay}
+                          disabled={isSaving || essay.trim() === ""}
+                          className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
+                        >
+                          {isSaving ? "Saving to Database..." : "Save Essay"}
+                        </button>
 
-                    {saveMessage && (
-                      <p
-                        className={`text-sm font-medium ${
-                          saveMessage.type === "success" ? "text-green-600" : "text-red-600"
-                        }`}
-                      >
-                        {saveMessage.text}
-                      </p>
+                        {saveMessage && (
+                          <p
+                            className={`text-sm font-medium ${
+                              saveMessage.type === "success" ? "text-green-600" : "text-red-600"
+                            }`}
+                          >
+                            {saveMessage.text}
+                          </p>
+                          
+                        )}
+                      </>
+                    )}
+
+                                     {writingStep === "review" && (
+                      <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-semibold text-amber-900">
+                              Step 2: Diagnostic Review
+                            </h3>
+                            <p className="text-sm text-amber-700">
+                              Draft 1 is saved and locked. Review your writing before starting your revision.
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => setWritingStep("draft2")}
+                            className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 transition"
+                          >
+                            Proceed to Revision (Draft 2) &rarr;
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </section>
+
               </>
             )}
           </div>
