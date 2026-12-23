@@ -221,6 +221,44 @@ app.post('/api/essays/:id/review', async (req, res) => {
   }
 });
 
+// 4. Update Draft 2 route
+app.patch('/api/essays/:id/draft2', async (req, res) => {
+  try {
+    const essayId = Number(req.params.id);
+    const { draft2Content } = req.body;
+
+    if (!Number.isInteger(essayId) || essayId <= 0) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'A valid essay ID is required.',
+      });
+    }
+
+    if (typeof draft2Content !== 'string') {
+      return res.status(400).json({
+        status: 'error',
+        message: 'draft2Content is required and must be a string.',
+      });
+    }
+
+    const updatedEssay = await prisma.essaySubmission.update({
+      where: { id: essayId },
+      data: { draft2Content },
+    });
+
+    return res.status(200).json({
+      status: 'success',
+      data: updatedEssay,
+    });
+  } catch (error) {
+    console.error('Error updating draft 2:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to update draft 2',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
 
 
 // Start the server

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { businessVocabularyToolkit } from "./shared/data/vocabulary";
 import GapFill from "./GapFill";
 import Flashcards from "./Flashcards";
+import type { IELTSFeedback } from "./mockReview";
 
 // Lowercase, trim, collapse spaces, and drop a leading "to "
 function normalize(text: string): string {
@@ -40,91 +41,101 @@ export default function App() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [essayId, setEssayId] = useState<number | null>(null);
+  const [isSavingDraft2, setIsSavingDraft2] = useState(false);
+  const [draft2SaveMessage, setDraft2SaveMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
-    // --- 40-Minute IELTS Timer ---
+  const [feedback, setFeedback] = useState<IELTSFeedback | null>(null);
+  const [isLoadingFeedback, setIsLoadingFeedback] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
+  // --- 40-Minute IELTS Timer ---
   const INITIAL_TIME = 40 * 60; // 2400 seconds (40:00)
   const [timeLeft, setTimeLeft] = useState<number>(INITIAL_TIME);
   const [isRunning, setIsRunning] = useState<boolean>(false);
- const [_lastAutoSaved, setLastAutoSaved] = useState<boolean>(false);
+  const [_lastAutoSaved, setLastAutoSaved] = useState<boolean>(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
 
 
   useEffect(() => {
-  let interval: ReturnType<typeof setInterval> | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
 
-  if (isRunning && timeLeft > 0) {
-    interval = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
-    }, 1000);
-  } else if (timeLeft === 0) {
-    setIsRunning(false);
-  }
-
-  return () => {
-    if (interval !== null) {
-      clearInterval(interval);
+    if (isRunning && timeLeft > 0) {
+      interval = setInterval(() => {
+        setTimeLeft((prev) => prev - 1);
+      }, 1000);
+    } else if (timeLeft === 0) {
+      setIsRunning(false);
     }
-  };
-}, [isRunning, timeLeft]);
 
-// Restore a previously saved draft once when the component mounts.
-useEffect(() => {
-  try {
-    const saved = localStorage.getItem("ielts_essay_draft");
+    return () => {
+      if (interval !== null) {
+        clearInterval(interval);
+      }
+    };
+  }, [isRunning, timeLeft]);
 
-    if (saved) {
-      const parsed: unknown = JSON.parse(saved);
+  // Restore a previously saved draft once when the component mounts.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("ielts_essay_draft");
 
-      if (parsed && typeof parsed === "object") {
-        const draft = parsed as {
-          essay?: unknown;
-          timeLeft?: unknown;
-        };
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
 
-        if (typeof draft.essay === "string") {
-          setEssay(draft.essay);
-        }
+        if (parsed && typeof parsed === "object") {
+          const draft = parsed as {
+            essay?: unknown;
+            timeLeft?: unknown;
+          };
 
-        if (
-          typeof draft.timeLeft === "number" &&
-          Number.isFinite(draft.timeLeft) &&
-          draft.timeLeft >= 0 &&
-          draft.timeLeft <= INITIAL_TIME
-        ) {
-          setTimeLeft(draft.timeLeft);
+          if (typeof draft.essay === "string") {
+            setEssay(draft.essay);
+          }
+
+          if (
+            typeof draft.timeLeft === "number" &&
+            Number.isFinite(draft.timeLeft) &&
+            draft.timeLeft >= 0 &&
+            draft.timeLeft <= INITIAL_TIME
+          ) {
+            setTimeLeft(draft.timeLeft);
+          }
         }
       }
-    }
-  } catch (error) {
-    console.warn("Could not restore the local essay draft:", error);
-  } finally {
-    setDraftLoaded(true);
-  }
-}, []);
-
-// Save changes locally after the user has stopped typing/changing the timer for 1 second.
-useEffect(() => {
-  // Don't let the initial empty state overwrite a draft before restoration finishes.
-  if (!draftLoaded) return;
-
-  const timeout = window.setTimeout(() => {
-    try {
-      localStorage.setItem(
-        "ielts_essay_draft",
-        JSON.stringify({
-          essay,
-          timeLeft,
-          updatedAt: Date.now(),
-        })
-      );
-      setLastAutoSaved(true);
     } catch (error) {
-      console.warn("Could not save the local essay draft:", error);
+      console.warn("Could not restore the local essay draft:", error);
+    } finally {
+      setDraftLoaded(true);
     }
-  }, 1000);
+  }, []);
 
-  return () => window.clearTimeout(timeout);
-}, [draftLoaded, essay, timeLeft]);
+  // Save changes locally after the user has stopped typing/changing the timer for 1 second.
+  useEffect(() => {
+    // Don't let the initial empty state overwrite a draft before restoration finishes.
+    if (!draftLoaded) return;
+
+    const timeout = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          "ielts_essay_draft",
+          JSON.stringify({
+            essay,
+            timeLeft,
+            updatedAt: Date.now(),
+          })
+        );
+        setLastAutoSaved(true);
+      } catch (error) {
+        console.warn("Could not save the local essay draft:", error);
+      }
+    }, 1000);
+
+    return () => window.clearTimeout(timeout);
+  }, [draftLoaded, essay, timeLeft]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -172,7 +183,7 @@ useEffect(() => {
     return "border-t border-purple-200 bg-purple-100 text-purple-800";
   }
 
-     async function handleSaveEssay() {
+  async function handleSaveEssay() {
     if (!essay.trim()) return;
 
     setIsSaving(true);
@@ -194,20 +205,20 @@ useEffect(() => {
       });
 
       // 1. Read raw text stream first (never throws on empty/non-JSON)
-     const responseText = await response.text();
-let data: any = null;
+      const responseText = await response.text();
+      let data: any = null;
 
-if (responseText.trim()) {
-  try {
-    data = JSON.parse(responseText);
-  } catch {
-    throw new Error(
-      `Server returned non-JSON response (HTTP ${response.status})`
-    );
-  }
-} else if (response.ok) {
-  throw new Error("Server returned an empty response.");
-}
+      if (responseText.trim()) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(
+            `Server returned non-JSON response (HTTP ${response.status})`
+          );
+        }
+      } else if (response.ok) {
+        throw new Error("Server returned an empty response.");
+      }
 
 
       // 3. Check HTTP status code
@@ -221,8 +232,8 @@ if (responseText.trim()) {
 
         throw new Error(
           data?.error ||
-            data?.message ||
-            `Request failed with status ${response.status}`
+          data?.message ||
+          `Request failed with status ${response.status}`
         );
       }
 
@@ -232,6 +243,7 @@ if (responseText.trim()) {
       if (!savedEssay || !savedEssay.id) {
         throw new Error("Server response is missing essay details.");
       }
+      setEssayId(Number(savedEssay.id));
 
       // Use wordCount if backend returned it, otherwise calculate from content
       const words =
@@ -242,10 +254,43 @@ if (responseText.trim()) {
         type: "success",
         text: `Essay saved successfully! (ID: ${savedEssay.id}, Word Count: ${words})`,
       });
-            // Transition from Draft 1 to Review step
+      // Transition from Draft 1 to Review step
+      // Transition from Draft 1 to Review step
       setIsRunning(false);
       setDraft2Text(essay);
       setWritingStep("review");
+
+      // Fetch diagnostic review for the saved essay
+      setIsLoadingFeedback(true);
+      setFeedbackError(null);
+
+      try {
+        const reviewRes = await fetch(`/api/essays/${savedEssay.id}/review`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        });
+
+        const reviewData = await reviewRes.json();
+
+        if (!reviewRes.ok) {
+          throw new Error(reviewData?.error || "Failed to fetch review feedback.");
+        }
+
+        // reviewData.data contains the IELTSFeedback object returned by the backend
+        setFeedback(reviewData.feedback);
+
+      } catch (reviewErr: unknown) {
+        console.error("Error fetching review feedback:", reviewErr);
+        setFeedbackError(
+          reviewErr instanceof Error
+            ? reviewErr.message
+            : "Could not load diagnostic feedback."
+        );
+      } finally {
+        setIsLoadingFeedback(false);
+      }
 
     } catch (err: unknown) {
       console.error("Error saving essay:", err);
@@ -257,6 +302,60 @@ if (responseText.trim()) {
       });
     } finally {
       setIsSaving(false);
+    }
+  }
+  async function handleSaveDraft2() {
+    if (!essayId) {
+      setDraft2SaveMessage({
+        type: "error",
+        text: "No saved essay found to update. Please complete Draft 1 first.",
+      });
+      return;
+    }
+
+    if (!_draft2Text.trim()) {
+      setDraft2SaveMessage({
+        type: "error",
+        text: "Draft 2 cannot be empty.",
+      });
+      return;
+    }
+
+    setIsSavingDraft2(true);
+    setDraft2SaveMessage(null);
+
+    try {
+      const response = await fetch(`/api/essays/${essayId}/draft2`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ draft2Content: _draft2Text }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message || `Request failed with status ${response.status}`
+        );
+      }
+
+      setDraft2SaveMessage({
+        type: "success",
+        text: "Draft 2 saved successfully!",
+      });
+    } catch (err: unknown) {
+      const errorText =
+        err instanceof Error
+          ? err.message
+          : "Failed to save Draft 2. Please try again.";
+      setDraft2SaveMessage({
+        type: "error",
+        text: errorText,
+      });
+    } finally {
+      setIsSavingDraft2(false);
     }
   }
 
@@ -403,23 +502,22 @@ if (responseText.trim()) {
                     your own opinion.
                   </p>
 
-                                    {/* IELTS 40-Minute Timer Bar */}
+                  {/* IELTS 40-Minute Timer Bar */}
                   <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-slate-500">
                         ⏱️ Time Remaining:
                       </span>
                       <span
-                        className={`font-mono text-lg font-bold tracking-wider ${
-                          timeLeft === 0
-  ? "animate-pulse text-rose-600"
-  : timeLeft <= 60
-  ? "animate-pulse text-rose-600"
-  : timeLeft <= 300
-  ? "text-amber-600"
-  : "text-slate-800"
+                        className={`font-mono text-lg font-bold tracking-wider ${timeLeft === 0
+                            ? "animate-pulse text-rose-600"
+                            : timeLeft <= 60
+                              ? "animate-pulse text-rose-600"
+                              : timeLeft <= 300
+                                ? "text-amber-600"
+                                : "text-slate-800"
 
-                        }`}
+                          }`}
                       >
                         {formatTime(timeLeft)}
                       </span>
@@ -435,11 +533,10 @@ if (responseText.trim()) {
                         type="button"
                         onClick={() => setIsRunning(!isRunning)}
                         disabled={timeLeft === 0}
-                        className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors ${
-                          isRunning
+                        className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors ${isRunning
                             ? 'bg-amber-500 hover:bg-amber-600'
                             : 'bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300'
-                        }`}
+                          }`}
                       >
                         {isRunning ? 'Pause' : timeLeft < INITIAL_TIME ? 'Resume' : 'Start Timer'}
                       </button>
@@ -454,35 +551,43 @@ if (responseText.trim()) {
                   </div>
 
                   <textarea
-  value={essay}
-  onChange={(e) => setEssay(e.target.value)}
-  rows={14}
-  readOnly={writingStep !== "draft1"}
-  className={`w-full rounded-lg border p-3 text-slate-800 focus:outline-none ${
-    writingStep !== "draft1"
-      ? "bg-slate-100 border-slate-200 cursor-not-allowed text-slate-600"
-      : "bg-white border-slate-300 focus:border-indigo-500"
-  }`}
-  placeholder="Start writing..."
-/>
+                    //value={essay}
+                    //onChange={(e) => setEssay(e.target.value)}
+                    value={writingStep === "draft2" ? _draft2Text : essay}
+                    onChange={(e) => {
+                      if (writingStep === "draft2") {
+                        setDraft2Text(e.target.value);
+                      } else {
+                        setEssay(e.target.value);
+                      }
+                    }}
+
+                    rows={14}
+                    readOnly={writingStep === "review"}
+                    className={`w-full rounded-lg border p-3 text-slate-800 focus:outline-none ${writingStep === "review"
+                        ? "bg-slate-100 border-slate-200 cursor-not-allowed text-slate-600"
+                        : "bg-white border-slate-300 focus:border-indigo-500"
+                      }`}
+                    placeholder="Start writing..."
+                  />
 
                   <div className="mt-2 flex items-center justify-between">
-  <div className="text-sm">
-    {wordCount === 0 ? (
-      <span className="text-slate-500 font-medium">0 / 250 words</span>
-    ) : wordCount < 250 ? (
-      <span className="font-medium text-amber-600">
-        ⚠️ {wordCount} / 250 words ({250 - wordCount} more needed)
-      </span>
-    ) : (
-      <span className="font-medium text-emerald-600">
-        ✅ {wordCount} words (Minimum target met! 🎉)
-      </span>
-    )}
-  </div>
-</div>
+                    <div className="text-sm">
+                      {wordCount === 0 ? (
+                        <span className="text-slate-500 font-medium">0 / 250 words</span>
+                      ) : wordCount < 250 ? (
+                        <span className="font-medium text-amber-600">
+                          ⚠️ {wordCount} / 250 words ({250 - wordCount} more needed)
+                        </span>
+                      ) : (
+                        <span className="font-medium text-emerald-600">
+                          ✅ {wordCount} words (Minimum target met! 🎉)
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-                                 <div className="mt-4 flex items-center gap-4">
+                  <div className="mt-4 flex items-center gap-4">
                     {writingStep === "draft1" && (
                       <>
                         <button
@@ -495,38 +600,263 @@ if (responseText.trim()) {
 
                         {saveMessage && (
                           <p
-                            className={`text-sm font-medium ${
-                              saveMessage.type === "success" ? "text-green-600" : "text-red-600"
-                            }`}
+                            className={`text-sm font-medium ${saveMessage.type === "success" ? "text-green-600" : "text-red-600"
+                              }`}
                           >
                             {saveMessage.text}
                           </p>
-                          
+
                         )}
                       </>
                     )}
+  {writingStep === "draft2" && (
+    <>
+      <button
+        onClick={handleSaveDraft2}
+        disabled={isSavingDraft2 || !_draft2Text.trim()}
+        className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
+      >
+        {isSavingDraft2 ? "Saving Draft 2..." : "Save Draft 2"}
+      </button>
 
-                                     {writingStep === "review" && (
-                      <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-4">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3 className="font-semibold text-amber-900">
-                              Step 2: Diagnostic Review
-                            </h3>
-                            <p className="text-sm text-amber-700">
-                              Draft 1 is saved and locked. Review your writing before starting your revision.
-                            </p>
+      {draft2SaveMessage && (
+        <p
+          className={`text-sm font-medium ${
+            draft2SaveMessage.type === "success"
+              ? "text-green-600"
+              : "text-red-600"
+          }`}
+        >
+          {draft2SaveMessage.text}
+        </p>
+      )}
+    </>
+  )}
+
+                    {writingStep === "review" && (
+                      <div className="w-full space-y-6">
+                        {/* Header Banner */}
+                        <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-4">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h3 className="font-semibold text-amber-900">
+                                Step 2: Diagnostic Review
+                              </h3>
+                              <p className="text-sm text-amber-700">
+                                Draft 1 is saved and locked. Review your diagnostic evaluation before starting your revision.
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => setWritingStep("draft2")}
+                              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 transition"
+                            >
+                              Proceed to Revision (Draft 2) &rarr;
+                            </button>
                           </div>
-                          <button
-                            onClick={() => setWritingStep("draft2")}
-                            className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 transition"
-                          >
-                            Proceed to Revision (Draft 2) &rarr;
-                          </button>
                         </div>
+
+                        {/* Loading State */}
+                        {isLoadingFeedback && (
+                          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+                            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent mb-3" />
+                            <p className="text-slate-700 font-medium">Generating diagnostic review...</p>
+                            <p className="text-sm text-slate-500">Analyzing Task Response, Coherence, Lexical Resource, and Grammar.</p>
+                          </div>
+                        )}
+
+                        {/* Error State */}
+                        {feedbackError && (
+                          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+                            <p className="font-semibold">Diagnostic Review Error</p>
+                            <p className="text-sm">{feedbackError}</p>
+                          </div>
+                        )}
+
+                        {/* Diagnostic Feedback Content */}
+                        {feedback && (
+                          <div className="space-y-6">
+                            {/* Overall Band Card */}
+                            <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-900 p-6 text-white shadow-md">
+                              <div>
+                                <span className="text-xs uppercase tracking-wider font-semibold text-indigo-200">
+                                  Diagnostic Score
+                                </span>
+                                <h4 className="text-2xl font-bold">Estimated Overall Band</h4>
+                              </div>
+                              <div className="rounded-2xl bg-white/10 px-5 py-2 text-3xl font-extrabold backdrop-blur-sm">
+                                {feedback.overallBand.toFixed(1)}
+                              </div>
+                            </div>
+
+                            {/* 4 Criteria Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {/* Task Response */}
+                              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                                <div className="flex justify-between items-center border-b pb-2">
+                                  <h5 className="font-bold text-slate-800">Task Response (TR)</h5>
+                                  <span className="rounded bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">
+                                    Band {feedback.taskResponse.band.toFixed(1)}
+                                  </span>
+                                </div>
+                                <p className="text-sm text-slate-600">{feedback.taskResponse.feedback}</p>
+
+                                {feedback.taskResponse.keyStrengths?.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-emerald-700 uppercase">Key Strengths:</p>
+                                    <ul className="list-disc list-inside text-xs text-slate-600 mt-1 space-y-1">
+                                      {feedback.taskResponse.keyStrengths.map((str, idx) => (
+                                        <li key={idx}>{str}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {feedback.taskResponse.areasForImprovement?.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-amber-700 uppercase">Areas for Improvement:</p>
+                                    <ul className="list-disc list-inside text-xs text-slate-600 mt-1 space-y-1">
+                                      {feedback.taskResponse.areasForImprovement.map((area, idx) => (
+                                        <li key={idx}>{area}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Coherence & Cohesion */}
+                              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                                <div className="flex justify-between items-center border-b pb-2">
+                                  <h5 className="font-bold text-slate-800">Coherence & Cohesion (CC)</h5>
+                                  <span className="rounded bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">
+                                    Band {feedback.coherenceCohesion.band.toFixed(1)}
+                                  </span>
+                                </div>
+                                <p className="text-sm text-slate-600">{feedback.coherenceCohesion.feedback}</p>
+
+                                {feedback.coherenceCohesion.keyStrengths?.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-emerald-700 uppercase">Key Strengths:</p>
+                                    <ul className="list-disc list-inside text-xs text-slate-600 mt-1 space-y-1">
+                                      {feedback.coherenceCohesion.keyStrengths.map((str, idx) => (
+                                        <li key={idx}>{str}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {feedback.coherenceCohesion.areasForImprovement?.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-amber-700 uppercase">Areas for Improvement:</p>
+                                    <ul className="list-disc list-inside text-xs text-slate-600 mt-1 space-y-1">
+                                      {feedback.coherenceCohesion.areasForImprovement.map((area, idx) => (
+                                        <li key={idx}>{area}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Lexical Resource */}
+                              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                                <div className="flex justify-between items-center border-b pb-2">
+                                  <h5 className="font-bold text-slate-800">Lexical Resource (LR)</h5>
+                                  <span className="rounded bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">
+                                    Band {feedback.lexicalResource.band.toFixed(1)}
+                                  </span>
+                                </div>
+                                <p className="text-sm text-slate-600">{feedback.lexicalResource.feedback}</p>
+
+                                {feedback.lexicalResource.advancedVocabularyUsed?.length > 0 && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-indigo-700 uppercase">Advanced Vocabulary Used:</p>
+                                    <div className="flex flex-wrap gap-1.5 mt-1">
+                                      {feedback.lexicalResource.advancedVocabularyUsed.map((v, idx) => (
+                                        <span key={idx} className="rounded bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-xs text-indigo-800 font-medium">
+                                          {v}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Grammatical Range & Accuracy */}
+                              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                                <div className="flex justify-between items-center border-b pb-2">
+                                  <h5 className="font-bold text-slate-800">Grammar & Accuracy (GRA)</h5>
+                                  <span className="rounded bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">
+                                    Band {feedback.grammaticalRangeAccuracy.band.toFixed(1)}
+                                  </span>
+                                </div>
+                                <p className="text-sm text-slate-600">{feedback.grammaticalRangeAccuracy.feedback}</p>
+                              </div>
+                            </div>
+
+                            {/* Lexical Upgrades */}
+                            {feedback.lexicalResource.suggestedUpgrades?.length > 0 && (
+                              <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-5 shadow-sm">
+                                <h5 className="font-bold text-blue-900 mb-3 flex items-center gap-2">
+                                  <span>✨</span> Vocabulary Upgrades
+                                </h5>
+                                <div className="space-y-3">
+                                  {feedback.lexicalResource.suggestedUpgrades.map((item, idx) => (
+                                    <div key={idx} className="rounded-md border border-blue-100 bg-white p-3 text-sm">
+                                      <div className="flex items-center gap-2 mb-1">
+                                        <span className="line-through text-slate-400">{item.original}</span>
+                                        <span className="text-slate-400">&rarr;</span>
+                                        <span className="font-bold text-indigo-700">{item.suggestion}</span>
+                                      </div>
+                                      <p className="text-xs text-slate-500">{item.reason}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Grammar Corrections */}
+                            {feedback.grammaticalRangeAccuracy.grammarCorrections?.length > 0 && (
+                              <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-5 shadow-sm">
+                                <h5 className="font-bold text-rose-900 mb-3 flex items-center gap-2">
+                                  <span>✏️</span> Grammar & Sentence Corrections
+                                </h5>
+                                <div className="space-y-3">
+                                  {feedback.grammaticalRangeAccuracy.grammarCorrections.map((corr, idx) => (
+                                    <div key={idx} className="rounded-md border border-rose-100 bg-white p-3 text-sm space-y-1">
+                                      <p className="text-xs text-rose-600">
+                                        <span className="font-bold">Original:</span> "{corr.sentence}"
+                                      </p>
+                                      <p className="text-xs text-emerald-700">
+                                        <span className="font-bold">Correction:</span> "{corr.correction}"
+                                      </p>
+                                      <p className="text-xs text-slate-500 italic">{corr.explanation}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Actionable Steps for Draft 2 */}
+                            {feedback.actionableStepsForDraft2?.length > 0 && (
+                              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-5 shadow-sm">
+                                <h5 className="font-bold text-emerald-900 mb-2 flex items-center gap-2">
+                                  <span>🚀</span> Actionable Steps for Draft 2 Revision
+                                </h5>
+                                <ul className="space-y-2 mt-3">
+                                  {feedback.actionableStepsForDraft2.map((step, idx) => (
+                                    <li key={idx} className="flex items-start gap-2 text-sm text-slate-700">
+                                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-bold mt-0.5">
+                                        {idx + 1}
+                                      </span>
+                                      <span>{step.replace(/^\d+\.\s*/, '')}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    )}                  </div>
                 </section>
 
               </>

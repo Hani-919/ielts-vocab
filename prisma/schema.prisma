@@ -21,6 +21,7 @@ model EssaySubmission {
   id               Int      @id @default(autoincrement())
   prompt           String   // e.g. "Some people think universities should provide graduates..."
   content          String   // The essay body text
+    draft2Content    String?
   timeSpentSeconds Int      @default(0) // Timer tracking in seconds (e.g. 2400 for 40 mins)
   isDraft          Boolean  @default(false) // Auto-save support
   student          User     @relation(fields: [studentId], references: [id])
