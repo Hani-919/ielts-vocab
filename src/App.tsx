@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { businessVocabularyToolkit } from "./shared/data/vocabulary";
 import GapFill from "./GapFill";
 import Flashcards from "./Flashcards";
-import type { IELTSFeedback } from "./mockReview";
+import type { IELTSFeedback, Draft2ReviewResult } from "./mockReview";
+
 
 // Lowercase, trim, collapse spaces, and drop a leading "to "
 function normalize(text: string): string {
@@ -35,6 +36,12 @@ export default function App() {
   const [essay, setEssay] = useState("");
   const [_draft2Text, setDraft2Text] = useState("");
   const [writingStep, setWritingStep] = useState<WritingStep>("draft1");
+
+const [isLoadingReview2, setIsLoadingReview2] = useState(false);
+const [review2Error, setReview2Error] = useState<string | null>(null);
+const [review2Result, setReview2Result] =
+useState<Draft2ReviewResult | null>(null);
+
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{
@@ -254,7 +261,7 @@ export default function App() {
         type: "success",
         text: `Essay saved successfully! (ID: ${savedEssay.id}, Word Count: ${words})`,
       });
-      // Transition from Draft 1 to Review step
+      
       // Transition from Draft 1 to Review step
       setIsRunning(false);
       setDraft2Text(essay);
@@ -310,6 +317,7 @@ export default function App() {
         type: "error",
         text: "No saved essay found to update. Please complete Draft 1 first.",
       });
+      
       return;
     }
 
@@ -356,6 +364,38 @@ export default function App() {
       });
     } finally {
       setIsSavingDraft2(false);
+    }
+  }
+
+    async function handleReviewDraft2() {
+    if (!essayId) {
+      setReview2Error("No saved essay found. Complete Draft 1 first.");
+      return;
+    }
+
+    setIsLoadingReview2(true);
+    setReview2Error(null);
+    setReview2Result(null);
+
+    try {
+      const response = await fetch(`/api/essays/${essayId}/review2`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.message || "Failed to load Draft 2 review.");
+      }
+
+      setReview2Result(data);
+    } catch (err: unknown) {
+      setReview2Error(
+        err instanceof Error ? err.message : "Could not load Draft 2 review."
+      );
+    } finally {
+      setIsLoadingReview2(false);
     }
   }
 
@@ -609,29 +649,81 @@ export default function App() {
                         )}
                       </>
                     )}
-  {writingStep === "draft2" && (
-    <>
+{writingStep === "draft2" && (
+  <div className="w-full space-y-4">
+    <div className="flex flex-wrap gap-3">
       <button
         onClick={handleSaveDraft2}
         disabled={isSavingDraft2 || !_draft2Text.trim()}
-        className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
+        className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
         {isSavingDraft2 ? "Saving Draft 2..." : "Save Draft 2"}
       </button>
 
-      {draft2SaveMessage && (
-        <p
-          className={`text-sm font-medium ${
-            draft2SaveMessage.type === "success"
-              ? "text-green-600"
-              : "text-red-600"
-          }`}
-        >
-          {draft2SaveMessage.text}
-        </p>
-      )}
-    </>
-  )}
+      <button
+        onClick={handleReviewDraft2}
+        disabled={
+          isSavingDraft2 ||
+          isLoadingReview2 ||
+          !_draft2Text.trim() ||
+          !essayId
+        }
+        className="rounded-lg bg-emerald-600 px-5 py-2 font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+      >
+        {isLoadingReview2 ? "Reviewing Draft 2..." : "Review Draft 2"}
+      </button>
+    </div>
+
+    {draft2SaveMessage && (
+      <p
+        className={`text-sm font-medium ${
+          draft2SaveMessage.type === "success"
+            ? "text-green-600"
+            : "text-red-600"
+        }`}
+      >
+        {draft2SaveMessage.text}
+      </p>
+    )}
+
+    {isLoadingReview2 && (
+      <p className="text-sm text-slate-600">
+        Generating your Draft 2 review and comparison...
+      </p>
+    )}
+
+    {review2Error && (
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        {review2Error}
+      </div>
+    )}
+
+    {review2Result && (
+      <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-lg font-semibold text-slate-900">
+          Draft 2 Review
+        </h3>
+
+        <div className="rounded-lg bg-indigo-50 p-4">
+          <h4 className="mb-2 font-semibold text-indigo-900">Feedback</h4>
+          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700">
+            {JSON.stringify(review2Result.feedback, null, 2)}
+          </pre>
+        </div>
+
+        <div className="rounded-lg bg-emerald-50 p-4">
+          <h4 className="mb-2 font-semibold text-emerald-900">
+            Draft 1 → Draft 2 Comparison
+          </h4>
+          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700">
+            {JSON.stringify(review2Result.comparison, null, 2)}
+          </pre>
+        </div>
+      </section>
+    )}
+  </div>
+)}
+
 
                     {writingStep === "review" && (
                       <div className="w-full space-y-6">

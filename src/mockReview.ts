@@ -111,3 +111,94 @@ export function generateMockFeedback(_essayContent: string): IELTSFeedback {
     ],
   };
 }
+export interface DraftComparison {
+  draft1WordCount: number;
+  draft2WordCount: number;
+  bandDelta: number;
+  improvementsObserved: string[];
+  remainingSuggestions: string[];
+}
+
+export interface Draft2ReviewResult {
+  feedback: IELTSFeedback;
+  comparison: DraftComparison;
+}
+
+export function generateDraft2Feedback(
+  draft1Content: string,
+  draft2Content: string
+): Draft2ReviewResult {
+  const d1Words = draft1Content.trim().split(/\s+/).filter(Boolean).length;
+  const d2Words = draft2Content.trim().split(/\s+/).filter(Boolean).length;
+
+  const feedback: IELTSFeedback = {
+    overallBand: 7.5,
+    taskResponse: {
+      band: 7.5,
+      feedback:
+        "The revision provides a much more thoroughly developed position. Supporting examples are specific, nuanced, and directly substantiate the central claims.",
+      keyStrengths: [
+        "Well-elaborated second body paragraph with concrete real-world evidence.",
+        "Nuanced perspective acknowledging economic counterpoints effectively.",
+      ],
+      areasForImprovement: [
+        "Ensure every minor premise is tightly wound back to the thesis in the final sentence.",
+      ],
+    },
+    coherenceCohesion: {
+      band: 7.5,
+      feedback:
+        "Flow and progression are remarkably smooth. Cohesive devices are employed naturally with minimal mechanical transitions.",
+      keyStrengths: [
+        "Subtle referential linking and varied discourse markers.",
+        "Clear thematic unity within each paragraph.",
+      ],
+      areasForImprovement: [
+        "Maintain consistent paragraph lengths to balance argument weight.",
+      ],
+    },
+    lexicalResource: {
+      band: 7.5,
+      feedback:
+        "Impressive lexical control. Academic and subject-specific vocabulary is used naturally and accurately in context.",
+      advancedVocabularyUsed: [
+        "maximize profit margins",
+        "beneficial practice",
+        "corporate accountability",
+        "sustainable socio-economic framework",
+      ],
+      suggestedUpgrades: [
+        {
+          original: "big impact",
+          suggestion: "profound repercussions / transformative influence",
+          reason: "Further elevates lexical sophistication.",
+        },
+      ],
+    },
+    grammaticalRangeAccuracy: {
+      band: 7.5,
+      feedback:
+        "Frequent error-free sentences with a wide array of complex structures (conditional clauses, passive forms, and participial phrases).",
+      grammarCorrections: [],
+    },
+    actionableStepsForDraft2: [
+      "Excellent progress! Keep this essay as an exemplar for high-scoring Task 2 responses.",
+    ],
+  };
+
+  const comparison: DraftComparison = {
+    draft1WordCount: d1Words,
+    draft2WordCount: d2Words,
+    bandDelta: 1.0,
+    improvementsObserved: [
+      "Successfully replaced informal phrases with targeted C1/C2 academic collocations.",
+      "Resolved subject-verb agreement and subordinate clause syntax errors.",
+      "Deepened body paragraph 2 with persuasive contextual evidence.",
+    ],
+    remainingSuggestions: [
+      "Polish the final sentence of your conclusion for maximum rhetorical punch.",
+    ],
+  };
+
+  return { feedback, comparison };
+}

@@ -1,7 +1,11 @@
 import express from 'express';
 import cors from 'cors';
 import { PrismaClient } from '@prisma/client';
-import { generateMockFeedback } from './mockReview';
+import {
+  generateMockFeedback,
+  generateDraft2Feedback,
+} from './mockReview';
+
 
 const app = express();
 const prisma = new PrismaClient();
@@ -255,6 +259,55 @@ app.patch('/api/essays/:id/draft2', async (req, res) => {
     return res.status(500).json({
       status: 'error',
       message: 'Failed to update draft 2',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+// 5. Review Draft 2 & Compare route (Mock)
+app.post('/api/essays/:id/review2', async (req, res) => {
+  try {
+    const essayId = Number(req.params.id);
+
+    if (!Number.isInteger(essayId) || essayId <= 0) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'A valid essay ID is required.',
+      });
+    }
+
+    const essay = await prisma.essaySubmission.findUnique({
+      where: { id: essayId },
+    });
+
+    if (!essay) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Essay not found.',
+      });
+    }
+
+    if (!essay.draft2Content?.trim()) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Save a non-empty Draft 2 before requesting its review.',
+      });
+    }
+
+    const result = generateDraft2Feedback(
+      essay.content,
+      essay.draft2Content
+    );
+
+    return res.status(200).json({
+      status: 'success',
+      essayId,
+      ...result,
+    });
+  } catch (error) {
+    console.error('Error generating Draft 2 review:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to generate Draft 2 review',
       error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
