@@ -46,3 +46,18 @@ You need Node.js 20 or newer, npm, and PostgreSQL 15 or newer.
 git clone https://github.com/Hani-919/ielts-vocab.git
 cd ielts-vocab
 npm install
+```
+
+### 2. Database
+```bash
+cp .env.example .env
+```
+
+### 3. Run Development Servers
+```bash
+npm run dev
+```
+### 4. Type Checking
+```bash
+npx tsc --noEmit
+```
