@@ -1,74 +1,48 @@
 # IELTS Vocab & Writing Practice Platform
 
-A full-stack learning platform designed to help IELTS candidates acquire lexical resource (C1/C2 vocabulary, idioms, collocations) and immediately apply it through active recall exercises and an iterative, multi-draft writing workflow.
+A full-stack learning platform for IELTS candidates. It helps learners pick up higher-level vocabulary (academic words, idioms, and collocations) and use it right away through recall exercises and a multi-draft writing flow.
 
-Originally prototyped in vanilla JavaScript/HTML/CSS, the application was re-architected into an end-to-end TypeScript stack using React, Node.js/Express, and Prisma ORM.
+The first version was a vanilla JavaScript, HTML, and CSS prototype. It has since been rebuilt as a TypeScript app with React, Vite, Express, and Prisma.
 
----
+## Live demo
 
-## 🚀 Live Demo
-> **Live App:** *(Deployment in progress)*  
-> **API Health:** `GET /api/health`
+Deployment is still in progress. There is no public URL yet.
 
----
+Local health check, once the API is running: `GET http://localhost:5000/api/health`
 
-## 🎯 The Core Learning Loop
+## What the app is for
 
-Most language tools decouple vocabulary acquisition from production. This app bridges that gap through a continuous four-stage cycle:
+Most language tools separate vocabulary study from writing. This project connects them in four stages:
 
-1. **Text Analysis & Lexical Extraction:**
-   - Learners input text or essays to extract high-yield IELTS lexical items (academic words, idioms, topic-specific collocations).
-   - Structured visual display of extracted terms with definitions and usage contexts.
+1. **Text analysis and lexical extraction.** Learners paste text or an essay and pull out high-yield IELTS items (academic words, idioms, topic collocations), shown with definitions and example use.
+2. **Active recall.** Flashcards for meaning and usage, plus fill-in-the-blank practice in context.
+3. **Timed writing (Draft 1).** A countdown so practice feels closer to exam timing, with feedback aimed at the IELTS criteria: Lexical Resource, Grammatical Range and Accuracy, Coherence and Cohesion, and Task Achievement.
+4. **Revision (Draft 2).** A second draft that applies target vocabulary and earlier feedback. Comparing the two drafts (word count, score change, what improved, what is still weak) is part of the product plan. Those comparison endpoints are not in the API yet.
 
-2. **Active Recall & Practice:**
-   - **Flashcards:** Spaced-style review for meaning and usage.
-   - **Fill-in-the-Blank:** Context-based retrieval practice to build memory retention.
+## Tech stack
 
-3. **Timed Exam Application (Draft 1):**
-   - Simulated test environment with a countdown timer to practice real exam constraints.
-   - Band score estimation across IELTS criteria (Lexical Resource, Grammatical Range & Accuracy, Coherence & Cohesion, Task Achievement).
+- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS 4
+- **Backend:** Node.js, Express 5, TypeScript
+- **Database:** PostgreSQL with Prisma ORM
+- **Evaluation:** scoring currently uses a local mock so development does not depend on a paid model API. The service is split out so a real LLM provider can be plugged in later.
 
-4. **Iterative Revision & Comparison (Draft 2):**
-   - Candidates produce a second draft applying target vocabulary and addressing initial feedback.
-   - **Comparative Analytics Engine:** Compares Draft 1 against Draft 2, computing word count changes, band score deltas, concrete improvements observed, and remaining areas for growth.
-
----
-
-## 🛠️ Architecture & Tech Stack
-
-- **Frontend:** React 18, Vite, TypeScript, Tailwind CSS
-- **Backend:** Node.js, Express, TypeScript
-- **Database & ORM:** Prisma ORM with SQLite (development) / PostgreSQL (production)
-- **Evaluation Engine:** Decoupled evaluation service currently operating via an automated mock engine for cost-effective local development, structured for plug-and-play LLM/AI provider integration.
-
----
-
-## 📡 Key API Endpoints
+## API
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Service health check |
-| `POST` | `/api/essays` | Saves an initial Draft 1 submission |
-| `PATCH` | `/api/essays/:id/draft2` | Persists Draft 2 revisions for an existing essay |
-| `POST` | `/api/essays/:id/review2` | Evaluates Draft 2 and returns comparative analytics |
+| `GET` | `/api/health` | Checks that the server is up and can reach the database |
+| `POST` | `/api/essays` | Saves a Draft 1 essay (`prompt` and `content` are required) |
 
----
+`PATCH /api/essays/:id/draft2` and `POST /api/essays/:id/review2` are planned. They are not implemented in `src/server.ts` yet.
 
-## 🏁 Local Development Setup
+The frontend dev server proxies `/api` to `http://localhost:5000` (see `vite.config.ts`).
 
-### 1. Clone & Install
+## Local setup
+
+You need Node.js 20 or newer, npm, and PostgreSQL 15 or newer.
+
+### 1. Clone and install
 ```bash
-git clone https://github.com/your-username/ielts-vocab.git
+git clone https://github.com/Hani-919/ielts-vocab.git
 cd ielts-vocab
 npm install
-```markdown
-### 2. Database Migration
-```bash
-npx prisma migrate dev
-### 3. Run Development Servers
-npm run dev
-### 4. Type Checking
-bash
-npx tsc --noEmit
-````
-
