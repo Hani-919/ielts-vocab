@@ -61,4 +61,14 @@ Most language tools decouple vocabulary acquisition from production. This app br
 git clone https://github.com/your-username/ielts-vocab.git
 cd ielts-vocab
 npm install
+```markdown
+### 2. Database Migration
+```bash
+npx prisma migrate dev
+### 3. Run Development Servers
+npm run dev
+### 4. Type Checking
+bash
+npx tsc --noEmit
+````
 
