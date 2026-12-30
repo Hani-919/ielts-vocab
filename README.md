@@ -47,17 +47,28 @@ git clone https://github.com/Hani-919/ielts-vocab.git
 cd ielts-vocab
 npm install
 ```
+### 2. Environment and Database
 
-### 2. Database
+Copy the example environment file and configure your local PostgreSQL credentials:
 ```bash
 cp .env.example .env
 ```
+Run the database migrations to set up the schema:
+```bash
+npx prisma migrate dev
+```
 
 ### 3. Run Development Servers
+#### Terminal 1 (Backend API):
 ```bash
+npm run server
+```
+#### Terminal 2 (Frontend Client):
+```
 npm run dev
 ```
-### 4. Type Checking
-```bash
+### 4. Verification & Type Checking
+```
 npx tsc --noEmit
+npm run lint
 ```
